@@ -1,0 +1,145 @@
+name: Build Zelis Racing ModMenu xD v5
+
+# Membangun APK mod v5 dari APK asli. APK asli tidak ada di repo
+# (169 MB, melebihi batas file GitHub), jadi workflow mengambilnya dari:
+#   1. input apk_url (default: link Google Drive dari Putri), atau
+#   2. bila apk_url dikosongkan: asset bernama ZelisRacing4_0.apk dari
+#      release repo ini (upload manual sekali lewat halaman Releases).
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "URL APK asli (link Google Drive / direct link). Kosongkan untuk mengambil asset ZelisRacing4_0.apk dari release repo."
+        required: false
+        default: "https://drive.google.com/file/d/1zSxPG5jUNaKkMHxuVNogupK0EN0HaBNN/view?usp=drivesdk"
+      release_tag:
+        description: "Opsional: tag release untuk melampirkan APK hasil (mis. v5.0.0). Kosongkan bila hanya artifact."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build-tools (zipalign + apksigner)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0"
+          echo "BT=$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_ENV"
+
+      - name: Unduh GDRE Tools 2.7.4
+        run: |
+          curl -fL -o gdre.zip "https://github.com/GDRETools/gdsdecomp/releases/download/v2.7.4/GDRE_tools-v2.7.4-linux.zip"
+          mkdir -p gdre && unzip -q gdre.zip -d gdre
+          GDRE_BIN="$(find gdre -name 'gdre_tools.x86_64' | head -1)"
+          test -n "$GDRE_BIN"
+          chmod +x "$GDRE_BIN"
+          echo "GDRE_BIN=$GITHUB_WORKSPACE/$GDRE_BIN" >> "$GITHUB_ENV"
+
+      - name: Unduh APK asli
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$APK_URL" ]; then
+            # Link Google Drive -> direct download via drive.usercontent
+            FILE_ID="$(echo "$APK_URL" | sed -n 's|.*/file/d/\([^/]*\).*|\1|p')"
+            if [ -z "$FILE_ID" ]; then
+              FILE_ID="$(echo "$APK_URL" | sed -n 's|.*[?&]id=\([^&]*\).*|\1|p')"
+            fi
+            if [ -n "$FILE_ID" ]; then
+              curl -fL -o ZelisRacing4_0.apk \
+                "https://drive.usercontent.google.com/download?id=${FILE_ID}&export=download&confirm=t"
+            else
+              curl -fL -o ZelisRacing4_0.apk "$APK_URL"
+            fi
+          else
+            echo "apk_url kosong: mengambil asset ZelisRacing4_0.apk dari release repo"
+            gh release download --pattern "ZelisRacing4_0.apk" --output ZelisRacing4_0.apk
+          fi
+          ls -l ZelisRacing4_0.apk
+          # APK adalah zip; tolak halaman HTML error Drive dan file kecil
+          python3 - <<'EOF'
+          import os, zipfile, sys
+          p = "ZelisRacing4_0.apk"
+          if os.path.getsize(p) < 10_000_000 or not zipfile.is_zipfile(p):
+              sys.exit("APK asli tidak valid (bukan zip / terlalu kecil). "
+                       "Cek link Drive bisa diakses publik, atau upload APK "
+                       "asli sebagai asset release lalu kosongkan apk_url.")
+          names = zipfile.ZipFile(p).namelist()
+          for need in ("assets/game.gdc", "assets/assets.sparsepck"):
+              if need not in names:
+                  sys.exit(f"{need} tidak ada; ini bukan APK ZelisRacing4_0 yang diharapkan")
+          print("APK asli valid:", len(names), "entri")
+          EOF
+
+      - name: Siapkan keystore signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > mod.keystore
+            echo "KS_PASS=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=${KEY_ALIAS:-zelisxd}" >> "$GITHUB_ENV"
+            echo "KEY_PASS=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Signing memakai keystore dari secrets."
+          else
+            echo "::warning::Secrets signing tidak ada; membuat keystore sementara. APK hasil TIDAK bisa install menimpa instalasi mod sebelumnya (signature beda) - uninstall dulu dan backup progres."
+            keytool -genkeypair -keystore mod.keystore -alias zelisxd \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass zelisxd-ci -keypass zelisxd-ci \
+              -dname "CN=Zelis ModMenu xD CI"
+            echo "KS_PASS=zelisxd-ci" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=zelisxd" >> "$GITHUB_ENV"
+            echo "KEY_PASS=zelisxd-ci" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK mod v5
+        run: |
+          python3 zelis-racing-modmenu-xd/build/build_mod.py \
+            --apk ZelisRacing4_0.apk \
+            --gdre "$GDRE_BIN" \
+            --mod-block zelis-racing-modmenu-xd/source/mod_v5_block.gd \
+            --out ZelisRacing4_0-ModMenu-xD-v5.apk \
+            --workdir build-work \
+            --zipalign "$BT/zipalign" \
+            --apksigner "$BT/apksigner" \
+            --keystore mod.keystore \
+            --ks-pass "$KS_PASS" \
+            --key-alias "$KEY_ALIAS" \
+            --key-pass "$KEY_PASS"
+          "$BT/aapt2" dump badging ZelisRacing4_0-ModMenu-xD-v5.apk | head -3
+          sha256sum ZelisRacing4_0-ModMenu-xD-v5.apk
+
+      - name: Upload artifact APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZelisRacing4_0-ModMenu-xD-v5.apk
+          path: ZelisRacing4_0-ModMenu-xD-v5.apk
+          if-no-files-found: error
+
+      - name: Lampirkan ke release (opsional)
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release create "$TAG" ZelisRacing4_0-ModMenu-xD-v5.apk \
+            --title "Zelis Racing ModMenu xD $TAG" \
+            --notes "APK mod v5 hasil GitHub Actions. Mod khusus offline/career; online terkunci." \
+            || gh release upload "$TAG" ZelisRacing4_0-ModMenu-xD-v5.apk --clobber
