@@ -27,3 +27,25 @@ Semua fitur default OFF.
 - `ANALISA_MOD.md` — catatan analisa, verifikasi, dan checklist tes.
 
 Verifikasi: harness Godot headless 131 assert lolos, APK final didecompile ulang. Belum dites di HP asli. Tidak ada jaminan lolos deteksi server; jangan pakai mod untuk online.
+
+## Build APK lewat GitHub Actions
+
+Workflow `.github/workflows/build-zelis-modmenu.yml` membangun APK mod v5 dari APK asli: decompile 4 script game dengan GDRE Tools 2.7.4, terapkan `source/mod_v5_block.gd` lewat `build/build_mod.py`, rekompilasi bytecode, perbarui checksum `assets.sparsepck`, repack, zipalign, dan sign.
+
+Cara menjalankan:
+
+1. Buka tab **Actions** di repo ini, pilih workflow **Build Zelis Racing ModMenu xD v5**, klik **Run workflow**.
+2. Input `apk_url` secara default berisi link Google Drive APK asli; ganti bila link berubah. Link Drive harus bisa diakses publik ("siapa saja yang memiliki link").
+3. Alternatif tanpa Drive: upload APK asli sekali sebagai asset release bernama persis `ZelisRacing4_0.apk` (halaman Releases, file sampai 2 GB), lalu kosongkan input `apk_url` saat Run workflow.
+4. Input `release_tag` opsional: isi mis. `v5.0.0` bila APK hasil mau dilampirkan ke release; kosongkan bila cukup artifact.
+5. Setelah run hijau, unduh APK dari bagian **Artifacts** di halaman run (`ZelisRacing4_0-ModMenu-xD-v5.apk`), atau dari release bila tag diisi.
+
+Signing: secara default workflow membuat keystore sementara, sehingga APK hasil **tidak bisa install menimpa** instalasi mod sebelumnya (signature beda) — backup cloud progres dari dalam game dulu, uninstall versi lama, lalu install hasil build. Agar signature konsisten antar-build, tambahkan secrets repo (Settings → Secrets and variables → Actions): `KEYSTORE_BASE64` (isi file keystore dalam base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, dan `KEY_PASSWORD`. Jangan commit keystore atau password ke repo.
+
+Build lokal dengan script yang sama:
+
+```bash
+python3 build/build_mod.py --apk ZelisRacing4_0.apk --gdre ./gdre_tools.x86_64 \
+  --mod-block source/mod_v5_block.gd --out ZelisRacing4_0-ModMenu-xD-v5.apk \
+  --keystore mod.keystore --ks-pass "$KS_PASS" --key-alias zelisxd --key-pass "$KS_PASS"
+```
