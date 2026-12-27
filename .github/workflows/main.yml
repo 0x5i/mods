@@ -1,6 +1,6 @@
-name: Build Zelis Racing ModMenu xD v5
+name: Build Zelis Racing ModMenu xD v7
 
-# Membangun APK mod v5 dari APK asli. APK asli tidak ada di repo
+# Membangun APK mod v7 dari APK asli. APK asli tidak ada di repo
 # (169 MB, melebihi batas file GitHub), jadi workflow mengambilnya dari:
 #   1. input apk_url (default: link Google Drive dari Putri), atau
 #   2. bila apk_url dikosongkan: asset bernama ZelisRacing4_0.apk dari
@@ -13,7 +13,7 @@ on:
         required: false
         default: "https://drive.google.com/file/d/1zSxPG5jUNaKkMHxuVNogupK0EN0HaBNN/view?usp=drivesdk"
       release_tag:
-        description: "Opsional: tag release untuk melampirkan APK hasil (mis. v5.0.0). Kosongkan bila hanya artifact."
+        description: "Opsional: tag release untuk melampirkan APK hasil (mis. v7.0.0). Kosongkan bila hanya artifact."
         required: false
         default: ""
 
@@ -109,13 +109,13 @@ jobs:
             echo "KEY_PASS=zelisxd-ci" >> "$GITHUB_ENV"
           fi
 
-      - name: Build APK mod v5
+      - name: Build APK mod v7
         run: |
           python3 zelis-racing-modmenu-xd/build/build_mod.py \
             --apk ZelisRacing4_0.apk \
             --gdre "$GDRE_BIN" \
-            --mod-block zelis-racing-modmenu-xd/source/mod_v5_block.gd \
-            --out ZelisRacing4_0-ModMenu-xD-v5.apk \
+            --mod-block zelis-racing-modmenu-xd/source/mod_v7_block.gd \
+            --out ZelisRacing4_0-ModMenu-xD-v7.apk \
             --workdir build-work \
             --zipalign "$BT/zipalign" \
             --apksigner "$BT/apksigner" \
@@ -123,14 +123,14 @@ jobs:
             --ks-pass "$KS_PASS" \
             --key-alias "$KEY_ALIAS" \
             --key-pass "$KEY_PASS"
-          "$BT/aapt2" dump badging ZelisRacing4_0-ModMenu-xD-v5.apk | head -3
-          sha256sum ZelisRacing4_0-ModMenu-xD-v5.apk
+          "$BT/aapt2" dump badging ZelisRacing4_0-ModMenu-xD-v7.apk | head -3
+          sha256sum ZelisRacing4_0-ModMenu-xD-v7.apk
 
       - name: Upload artifact APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZelisRacing4_0-ModMenu-xD-v5.apk
-          path: ZelisRacing4_0-ModMenu-xD-v5.apk
+          name: ZelisRacing4_0-ModMenu-xD-v7.apk
+          path: ZelisRacing4_0-ModMenu-xD-v7.apk
           if-no-files-found: error
 
       - name: Lampirkan ke release (opsional)
@@ -139,7 +139,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
         run: |
-          gh release create "$TAG" ZelisRacing4_0-ModMenu-xD-v5.apk \
+          gh release create "$TAG" ZelisRacing4_0-ModMenu-xD-v7.apk \
             --title "Zelis Racing ModMenu xD $TAG" \
-            --notes "APK mod v5 hasil GitHub Actions. Mod khusus offline/career; online terkunci." \
-            || gh release upload "$TAG" ZelisRacing4_0-ModMenu-xD-v5.apk --clobber
+            --notes "APK mod v7 hasil GitHub Actions. Mod khusus offline/career; online terkunci." \
+            || gh release upload "$TAG" ZelisRacing4_0-ModMenu-xD-v7.apk --clobber
