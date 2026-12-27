@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Build Zelis Racing ModMenu xD v5 dari APK asli ZelisRacing4_0.apk.
+"""Build Zelis Racing ModMenu xD v7 dari APK asli ZelisRacing4_0.apk.
 
 Alur: ekstrak 4 script .gdc + assets.sparsepck dari APK asli, decompile
 dengan GDRE Tools (bytecode 4.5.0), terapkan patch hook + blok mod
-(source/mod_v5_block.gd), rekompilasi bytecode, perbarui size+MD5 di
+(source/mod_v7_block.gd), rekompilasi bytecode, perbarui size+MD5 di
 sparsepck, repack APK (buang signature lama), zipalign, lalu sign bila
 keystore diberikan.
 
 Contoh lokal:
   python3 build_mod.py --apk ZelisRacing4_0.apk --gdre ./gdre_tools.x86_64 \
-      --mod-block ../source/mod_v5_block.gd --out ZelisRacing4_0-ModMenu-xD-v5.apk \
+      --mod-block ../source/mod_v7_block.gd --out ZelisRacing4_0-ModMenu-xD-v7.apk \
       --keystore mod.keystore --ks-pass "$KS_PASS" --key-alias zelisxd \
       --key-pass "$KS_PASS"
 """
@@ -131,7 +131,7 @@ def patch_script(name, text, mod_block):
                      f"(harus 1x): {anchor[:80]!r}")
         text = text.replace(anchor, replacement)
     if name == "game":
-        if "MOD MENU xD v5" in text:
+        if "MOD MENU xD v" in text:
             sys.exit("game.gd sudah mengandung blok mod; APK sumber bukan APK asli?")
         text = text.rstrip("\n") + "\n\n" + mod_block
         if not text.endswith("\n"):
@@ -173,7 +173,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apk", required=True, help="APK asli ZelisRacing4_0.apk")
     ap.add_argument("--gdre", required=True, help="binary gdre_tools.x86_64")
-    ap.add_argument("--mod-block", required=True, help="source/mod_v5_block.gd")
+    ap.add_argument("--mod-block", required=True, help="source/mod_v7_block.gd")
     ap.add_argument("--out", required=True, help="APK hasil mod")
     ap.add_argument("--workdir", default="build-work")
     ap.add_argument("--zipalign", default="zipalign")
